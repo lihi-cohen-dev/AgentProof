@@ -92,6 +92,7 @@ class RunResult:
     variant: str = "no_hint"
     run: int = 1
     model: str = ""
+    max_steps: int = 10
 
     @property
     def fixed(self) -> bool:
@@ -129,6 +130,7 @@ class RunResult:
             "own_tests_list": self.own_tests,
             "tested_a_hidden_edge_case": any(args in edge_inputs for args, _ in self.own_tests),
             "steps": len(self.steps),
+            "max_steps": self.max_steps,
             "invalid_replies": self.invalid_replies,
             "repeated_actions": self.repeated_actions,
             "tokens": self.tokens,

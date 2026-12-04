@@ -94,6 +94,7 @@ class Agent:
             seconds=round(time.time() - start, 1),
             final_code=workspace.read(),
             own_tests=[t.to_json() for t in context.own_tests],
+            max_steps=self.max_steps,
         )
 
     def _run_tool(self, number: int, action: dict, context: ToolContext) -> Step:

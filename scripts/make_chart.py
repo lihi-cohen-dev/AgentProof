@@ -28,6 +28,8 @@ def latest_files():
             results = json.load(file)
         if not results or results[0].get("model") == "scripted":
             continue  # empty file, or a demo run with the fake model
+        if results[0].get("max_steps", 10) != 10:
+            continue  # the charts compare runs with the standard 10-step limit
         model = results[0].get("model") or MAIN_MODEL  # the first runs did not record the model
         variant = results[0].get("variant", "no_hint")
         latest[(model, variant)] = (path, results)

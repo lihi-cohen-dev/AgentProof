@@ -38,3 +38,15 @@ def test_chart_keeps_the_newest_file_for_each_model_and_variant(tmp_path, monkey
     latest = load_chart_module().latest_files()
     assert set(latest) == {("qwen2.5-coder:7b", "no_hint"), ("llama3.2:3b", "no_hint")}
     assert os.path.basename(latest[("llama3.2:3b", "no_hint")][0]) == "agent_results_20260103_000000.json"
+
+
+def test_chart_skips_runs_with_a_different_step_limit(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / "agent_results_20260101_000000.json").write_text(
+        json.dumps([{"task": "t", "variant": "self_tests", "model": "qwen2.5-coder:7b"}]))
+    (results / "agent_results_20260102_000000.json").write_text(
+        json.dumps([{"task": "t", "variant": "self_tests", "model": "qwen2.5-coder:7b", "max_steps": 20}]))
+    latest = load_chart_module().latest_files()
+    assert os.path.basename(latest[("qwen2.5-coder:7b", "self_tests")][0]) == "agent_results_20260101_000000.json"

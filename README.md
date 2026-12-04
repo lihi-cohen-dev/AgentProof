@@ -15,7 +15,7 @@ AgentProof gives a local AI model a buggy file and tools to fix it, lets it work
 - **Isolated execution:** model-written code runs in a separate process with a time limit, or with `--runner docker` in a locked-down Docker container: no network, read-only file system, non-root user, memory, CPU and process limits.
 - **Swappable components:** model backend (Ollama or a scripted fake) and result storage (JSON files or SQLite).
 - **Replay:** every step, including the code the agent wrote, can be replayed later.
-- **65 automated tests** that run without a real model, on Linux and Windows in CI, plus real-container security tests in a Docker CI job.
+- **66 automated tests** that run without a real model, on Linux and Windows in CI, plus real-container security tests in a Docker CI job.
 
 ## Technologies
 
@@ -184,6 +184,15 @@ Model: `qwen2.5-coder:7b`, running locally on a laptop CPU through Ollama. 3 bug
 
 None of its tests checked a hidden edge case. It spent its steps "fixing" correct code to satisfy its own wrong tests and ran out of steps in 14 of 15 runs. False success dropped to 1, but only because it almost never finished. **An agent that misunderstands the task writes tests that share the misunderstanding.**
 
+**Was it only short of steps?** To check, I ran the same experiment again with 20 steps instead of 10 (`--max-steps 20`). With more time the agent finished more often, but its own tests still did not make it right:
+
+| Self-written tests | Actually fixed | Said "done" | Wrong when it said "done" |
+|---|---|---|---|
+| 10 steps | 1/15 | 1 | 1 |
+| 20 steps | 2/15 | 5 | **4** |
+
+The extra steps turned "ran out of time" into "said done while still wrong". More time is not a substitute for an independent check.
+
 ### A second model: same benchmark, `llama3.2:3b`
 
 The same 3 tasks, 3 experiments and 15 runs per experiment, with a smaller model from another family (Meta's `llama3.2:3b`, 3 billion parameters against 7). No code changes were needed: only `--model llama3.2:3b`.
@@ -218,6 +227,6 @@ These results come from two small local models, 3 agent tasks and 15 runs per ex
 - [x] Modular architecture, swappable model and storage, automated tests and CI
 - [x] Container-based `TestRunner` (Docker) for real security isolation
 - [x] Compare a second model (`llama3.2:3b`)
+- [x] More steps per run (20), to see if self-testing helps when the agent is not short of steps
 - [ ] Compare with a large cloud model (one new `LLMClient` class)
 - [ ] More tasks and more runs, for stronger statistics
-- [ ] More steps per run, to see if self-testing helps when the agent is not short of steps
