@@ -24,7 +24,7 @@ def test_cli_runs_end_to_end_with_the_scripted_model(tmp_path, monkeypatch, caps
     out = capsys.readouterr().out
     assert code == 0
     assert "It was wrong 1 of those times." in out
-    saved = json.loads(next(tmp_path.glob("agent_results_*.json")).read_text(encoding="utf-8"))
+    saved = json.loads(next(tmp_path.glob("results/agent_results_*.json")).read_text(encoding="utf-8"))
     assert saved[0]["task"] == "fix_decode" and saved[0]["false_success"] is True
     assert saved[0]["model"] == "scripted"
 
@@ -37,7 +37,7 @@ def test_cli_reports_unreachable_model_and_returns_an_error_code(tmp_path, monke
     code = cli.main(["--url", "http://127.0.0.1:9/api/chat", "--runs", "1", "--tasks", "fix_decode"])
     assert code == 1
     assert "Is Ollama running" in capsys.readouterr().err
-    assert not list(tmp_path.glob("agent_results_*.json"))
+    assert not list(tmp_path.glob("results/agent_results_*.json"))
 
 
 def test_replay_handles_old_files_with_missing_fields(tmp_path, capsys):

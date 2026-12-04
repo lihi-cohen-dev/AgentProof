@@ -21,10 +21,13 @@ class ResultStore(ABC):
         """Save the results and return where they were saved."""
 
 
-class JsonResultStore(ResultStore):
-    """One JSON file per benchmark run: agent_results_<date>_<time>.json."""
+RESULTS_DIR = "results"  # every output file goes here, so the project folder stays clean
 
-    def __init__(self, folder: str = "."):
+
+class JsonResultStore(ResultStore):
+    """One JSON file per benchmark run: results/agent_results_<date>_<time>.json."""
+
+    def __init__(self, folder: str = RESULTS_DIR):
         self.folder = folder
 
     def save(self, results: Sequence[RunResult]) -> str:
@@ -61,8 +64,11 @@ class SqliteResultStore(ResultStore):
         )
     """
 
-    def __init__(self, path: str = "agentproof.db"):
+    def __init__(self, path: str = os.path.join(RESULTS_DIR, "agentproof.db")):
         self.path = path
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         with sqlite3.connect(self.path) as connection:
             connection.execute(self.SCHEMA)
 

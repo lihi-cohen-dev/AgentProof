@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import time
 import urllib.request
 from datetime import datetime
@@ -112,7 +113,8 @@ def main():
             })
             print(f"  {passed}/{total} tests passed, {seconds:.1f}s, {tokens} tokens")
 
-    filename = f"results_{datetime.now():%Y%m%d_%H%M%S}.json"
+    os.makedirs("results", exist_ok=True)
+    filename = os.path.join("results", f"results_{datetime.now():%Y%m%d_%H%M%S}.json")
     with open(filename, "w", encoding="utf-8") as file:
         json.dump(results, file, indent=2)
     print()

@@ -6,6 +6,7 @@ __pycache__/
 venv/
 
 # Benchmark output (each run creates new files; summaries go in the README)
+results/
 results_*.json
 agent_results_*.json
 *.db

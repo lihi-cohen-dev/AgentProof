@@ -1,11 +1,14 @@
 import glob
 import json
+import os
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 TASKS = ["fix_split_bill", "fix_decode", "fix_next_bus"]
+RESULTS_DIR = "results"
+CHART_PATH = os.path.join("docs", "agent_results_chart.png")
 COLORS = {"no_hint": "#2a78d6", "edge_cases": "#eb6834", "self_tests": "#1baf7a"}
 NAMES = {"no_hint": "No hint", "edge_cases": "\"Think about edge cases\" hint", "self_tests": "Agent writes its own tests"}
 
@@ -13,7 +16,7 @@ NAMES = {"no_hint": "No hint", "edge_cases": "\"Think about edge cases\" hint", 
 def latest_file_per_variant():
     """For each variant, keep the newest agent_results file."""
     latest = {}
-    for path in sorted(glob.glob("agent_results_*.json")):
+    for path in sorted(glob.glob(os.path.join(RESULTS_DIR, "agent_results_*.json"))):
         with open(path, encoding="utf-8") as file:
             results = json.load(file)
         if not results or results[0].get("model") == "scripted":
@@ -75,8 +78,9 @@ def main():
     for ax in axes:
         ax.set_facecolor("#fcfcfb")
     fig.subplots_adjust(left=0.06, right=0.99, bottom=0.08, top=0.74, wspace=0.08)
-    fig.savefig("agent_results_chart.png", dpi=160, bbox_inches="tight", facecolor="#fcfcfb")
-    print("Saved agent_results_chart.png")
+    os.makedirs(os.path.dirname(CHART_PATH), exist_ok=True)
+    fig.savefig(CHART_PATH, dpi=160, bbox_inches="tight", facecolor="#fcfcfb")
+    print(f"Saved {CHART_PATH}")
 
 
 if __name__ == "__main__":

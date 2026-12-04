@@ -46,17 +46,17 @@ docker pull python:3.12-slim
 ```bash
 python -m agentproof                                  # 3 tasks x 5 runs, no hint, results to JSON
 python -m agentproof --variant self_tests --runs 3    # another experiment
-python -m agentproof --store sqlite                   # save to agentproof.db instead of JSON
+python -m agentproof --store sqlite                   # save to results/agentproof.db instead of JSON
 python -m agentproof --runner docker                  # run the agent's code in an isolated container
 python -m agentproof --tasks fix_decode --runs 1      # one task only
 python -m agentproof --model scripted --runs 1        # demo with a fake agent, no model needed
 
 python -m agentproof.replay fix_split_bill            # replay every step of the newest run
-python scripts/make_chart.py                          # chart of the newest result of each experiment
+python scripts/make_chart.py                          # chart of the newest result of each experiment (docs/)
 python single_answer/runner.py                        # the earlier single-answer benchmark
 ```
 
-Run `python -m agentproof --help` for all options.
+Every run saves its results in the `results/` folder (not uploaded to GitHub). Run `python -m agentproof --help` for all options.
 
 ## Tests
 
@@ -128,6 +128,8 @@ agentproof/
 tests/               Automated tests (pytest)
 scripts/make_chart.py
 single_answer/       The earlier single-answer benchmark (9 tasks)
+docs/                The results chart used in this README
+results/             Created when you run the benchmark; result files are saved here (git-ignored)
 .github/workflows/   CI: tests on Ubuntu and Windows, and a Docker job
 ```
 
@@ -162,7 +164,7 @@ Model: `qwen2.5-coder:7b`, running locally on a laptop CPU through Ollama. 3 bug
 | fix_decode | 0/5 | 1/5 | 1/5 | 5/5 | 9.6 |
 | fix_next_bus | 4/5 | 5/5 | 1/5 | 4/5 | 5.0 |
 
-![False success and fixes in all three experiments](agent_results_chart.png)
+![False success and fixes in all three experiments](docs/agent_results_chart.png)
 
 ### What the runs showed
 

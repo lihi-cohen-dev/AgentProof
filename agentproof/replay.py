@@ -2,14 +2,17 @@
 
     python -m agentproof.replay                 # newest result file, all tasks
     python -m agentproof.replay fix_split_bill  # only one task
-    python -m agentproof.replay --file agent_results_20261122_185038.json
+    python -m agentproof.replay --file results/agent_results_20261122_185038.json
 """
 from __future__ import annotations
 
 import argparse
 import glob
 import json
+import os
 import sys
+
+from .storage import RESULTS_DIR
 
 
 def verdict(run: dict) -> str:
@@ -51,14 +54,14 @@ def format_run(run: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agentproof.replay")
     parser.add_argument("task", nargs="?", help="show only this task")
-    parser.add_argument("--file", help="result file (default: the newest agent_results_*.json)")
+    parser.add_argument("--file", help="result file (default: the newest results/agent_results_*.json)")
     args = parser.parse_args(argv)
 
     path = args.file
     if not path:
-        files = sorted(glob.glob("agent_results_*.json"))
+        files = sorted(glob.glob(os.path.join(RESULTS_DIR, "agent_results_*.json")))
         if not files:
-            print("No agent_results_*.json file found. Run the benchmark first.", file=sys.stderr)
+            print(f"No agent_results_*.json file in {RESULTS_DIR}/. Run the benchmark first.", file=sys.stderr)
             return 1
         path = files[-1]
     with open(path, encoding="utf-8") as file:

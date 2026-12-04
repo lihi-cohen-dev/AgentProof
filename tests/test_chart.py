@@ -14,9 +14,11 @@ def load_chart_module():
 
 def test_chart_ignores_demo_runs_with_the_fake_model(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "agent_results_20260101_000000.json").write_text(
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / "agent_results_20260101_000000.json").write_text(
         json.dumps([{"task": "t", "variant": "edge_cases", "model": "qwen2.5-coder:7b"}]))
-    (tmp_path / "agent_results_20260102_000000.json").write_text(
+    (results / "agent_results_20260102_000000.json").write_text(
         json.dumps([{"task": "t", "variant": "edge_cases", "model": "scripted"}]))
     latest = load_chart_module().latest_file_per_variant()
-    assert latest["edge_cases"][0] == "agent_results_20260101_000000.json"
+    assert os.path.basename(latest["edge_cases"][0]) == "agent_results_20260101_000000.json"

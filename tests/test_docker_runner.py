@@ -62,7 +62,7 @@ def test_cli_stops_with_a_clear_error_when_docker_is_missing(monkeypatch, tmp_pa
     code = cli.main(["--model", "scripted", "--runner", "docker", "--runs", "1", "--tasks", "fix_decode"])
     assert code == 2
     assert "Docker is not installed" in capsys.readouterr().err
-    assert not list(tmp_path.glob("agent_results_*.json"))
+    assert not list(tmp_path.glob("results/agent_results_*.json"))
 
 
 # --- Real containers ----------------------------------------------------------
