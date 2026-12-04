@@ -15,7 +15,7 @@ AgentProof gives a local AI model a buggy file and tools to fix it, lets it work
 - **Isolated execution:** model-written code runs in a separate process with a time limit, or with `--runner docker` in a locked-down Docker container: no network, read-only file system, non-root user, memory, CPU and process limits.
 - **Swappable components:** model backend (Ollama or a scripted fake) and result storage (JSON files or SQLite).
 - **Replay:** every step, including the code the agent wrote, can be replayed later.
-- **64 automated tests** that run without a real model, on Linux and Windows in CI, plus real-container security tests in a Docker CI job.
+- **65 automated tests** that run without a real model, on Linux and Windows in CI, plus real-container security tests in a Docker CI job.
 
 ## Technologies
 
@@ -184,13 +184,32 @@ Model: `qwen2.5-coder:7b`, running locally on a laptop CPU through Ollama. 3 bug
 
 None of its tests checked a hidden edge case. It spent its steps "fixing" correct code to satisfy its own wrong tests and ran out of steps in 14 of 15 runs. False success dropped to 1, but only because it almost never finished. **An agent that misunderstands the task writes tests that share the misunderstanding.**
 
+### A second model: same benchmark, `llama3.2:3b`
+
+The same 3 tasks, 3 experiments and 15 runs per experiment, with a smaller model from another family (Meta's `llama3.2:3b`, 3 billion parameters against 7). No code changes were needed: only `--model llama3.2:3b`.
+
+| Experiment | Model | Actually fixed | Said "done" | Wrong when it said "done" |
+|---|---|---|---|---|
+| No hint | qwen2.5-coder:7b | 4/15 | 11 | 7 (64%) |
+| No hint | llama3.2:3b | 1/15 | 12 | **11 (92%)** |
+| Edge-case hint | qwen2.5-coder:7b | 3/15 | 8 | 5 (63%) |
+| Edge-case hint | llama3.2:3b | 0/15 | 10 | **10 (100%)** |
+| Own tests | qwen2.5-coder:7b | 1/15 | 1 | 1 |
+| Own tests | llama3.2:3b | 1/15 | 2 | 2 |
+
+![Comparison of the two models in all three experiments](docs/model_comparison_chart.png)
+
+**5. A weaker model is not less confident, only more often wrong.** `llama3.2:3b` fixed 2 bugs in 45 runs, yet said "done" 24 times, and the code was broken in 23 of them. It said "done" about as often as the larger model, which fixed 8. How often an agent claims success says little about how often it succeeds.
+
+**6. The pattern repeats across models.** With both models the edge-case hint did not reduce wrong claims, and self-written tests reduced them only because the agent ran out of steps before finishing.
+
 ### Earlier single-answer benchmark
 
 Before agent mode, the same model answered 9 coding tasks directly, 3 times each (`single_answer/`). It solved 23 of 27 runs, but ignored the instruction "Reply with code only" in all 27, and its code printed unrequested output in 4 runs. The bugs used in the agent tasks are the mistakes it made there.
 
 ## Limits
 
-These results come from one small model, 3 agent tasks and 15 runs per experiment. They show that false success happens and what it looks like, not how often it happens for AI agents in general.
+These results come from two small local models, 3 agent tasks and 15 runs per experiment. They show that false success happens and what it looks like, not how often it happens for AI agents in general.
 
 ## Roadmap
 
@@ -198,6 +217,7 @@ These results come from one small model, 3 agent tasks and 15 runs per experimen
 - [x] Three experiments: no hint, edge-case hint, self-written tests
 - [x] Modular architecture, swappable model and storage, automated tests and CI
 - [x] Container-based `TestRunner` (Docker) for real security isolation
+- [x] Compare a second model (`llama3.2:3b`)
+- [ ] Compare with a large cloud model (one new `LLMClient` class)
 - [ ] More tasks and more runs, for stronger statistics
-- [ ] Compare several models (one new `LLMClient` per provider)
 - [ ] More steps per run, to see if self-testing helps when the agent is not short of steps
