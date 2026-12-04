@@ -12,14 +12,14 @@ AgentProof gives a local AI model a buggy file and tools to fix it, lets it work
 - **Hidden tests:** the agent sees 2 tests; 5 to 6 hidden tests with edge cases decide whether the fix is real.
 - **False-success metric**, plus fixes, steps, tokens, invalid replies and repeated actions.
 - **Experiments as configuration:** `no_hint`, `edge_cases` (a prompt hint) and `self_tests` (the agent writes its own tests).
-- **Isolated execution:** model-written code runs in a separate process with a time limit.
+- **Isolated execution:** model-written code runs in a separate process with a time limit, or with `--runner docker` in a locked-down Docker container: no network, read-only file system, non-root user, memory, CPU and process limits.
 - **Swappable components:** model backend (Ollama or a scripted fake) and result storage (JSON files or SQLite).
 - **Replay:** every step, including the code the agent wrote, can be replayed later.
-- **54 automated tests** that run without a real model, on Linux and Windows in CI.
+- **64 automated tests** that run without a real model, on Linux and Windows in CI, plus real-container security tests in a Docker CI job.
 
 ## Technologies
 
-Python 3.11+ (standard library only for the benchmark) · Ollama · SQLite · pytest · GitHub Actions · matplotlib (chart only)
+Python 3.11+ (standard library only for the benchmark) · Ollama · Docker · SQLite · pytest · GitHub Actions · matplotlib (chart only)
 
 ## Installation
 
@@ -35,12 +35,19 @@ To run against a real model, install [Ollama](https://ollama.com) and pull the m
 ollama pull qwen2.5-coder:7b
 ```
 
+Optional, for isolated execution: install [Docker Desktop](https://www.docker.com/products/docker-desktop/), start it, and pull the image once:
+
+```bash
+docker pull python:3.12-slim
+```
+
 ## Running
 
 ```bash
 python -m agentproof                                  # 3 tasks x 5 runs, no hint, results to JSON
 python -m agentproof --variant self_tests --runs 3    # another experiment
 python -m agentproof --store sqlite                   # save to agentproof.db instead of JSON
+python -m agentproof --runner docker                  # run the agent's code in an isolated container
 python -m agentproof --tasks fix_decode --runs 1      # one task only
 python -m agentproof --model scripted --runs 1        # demo with a fake agent, no model needed
 
@@ -67,6 +74,7 @@ The tests never call a real model. They use `ScriptedClient`, a fake model that 
 | `test_agent.py` | Careful agent, "lazy" agent (false success), stuck agent (step limit), invalid JSON, unknown actions, prompt variants |
 | `test_storage_and_metrics.py` | JSON and SQLite stores save the same data; summary counts are correct |
 | `test_cli_and_llm.py` | Full command-line run, replay, and a clear error when Ollama is not running |
+| `test_docker_runner.py` | The container is locked down; inside real containers the agent's code has no network, cannot write files, is not root, and is stopped when it uses too much memory or loops forever. These tests are skipped when Docker is not available |
 
 ## Architecture
 
@@ -88,7 +96,9 @@ flowchart TB
     T --- T3[RunTests]
     T --- T4[AddTest]
     R --- P[SubprocessTestRunner]
+    R --- D[DockerTestRunner]
     P --> W["sandbox_worker.py<br/>separate process"]
+    D --> C["sandbox_worker.py<br/>inside a container<br/>no network, read-only"]
     S --- J[JsonResultStore]
     S --- Q[SqliteResultStore]
     B --> M["metrics.py<br/>summary table"]
@@ -107,6 +117,7 @@ agentproof/
   tools.py           Workspace and the agent's tools (one class per action)
   sandbox.py         TestRunner interface and SubprocessTestRunner
   sandbox_worker.py  Runs tests on the agent's code in a separate process
+  docker_runner.py   DockerTestRunner: runs the same worker in an isolated container
   prompts.py         System prompt and experiment variants
   agent.py           The agent loop
   benchmark.py       Runs tasks several times and saves results
@@ -117,7 +128,7 @@ agentproof/
 tests/               Automated tests (pytest)
 scripts/make_chart.py
 single_answer/       The earlier single-answer benchmark (9 tasks)
-.github/workflows/   CI: tests on Ubuntu and Windows
+.github/workflows/   CI: tests on Ubuntu and Windows, and a Docker job
 ```
 
 ### Architectural decisions
@@ -129,7 +140,9 @@ single_answer/       The earlier single-answer benchmark (9 tasks)
 **Replacing components without touching the logic.**
 - *Model:* to use another provider, write one class that implements `LLMClient.chat()`. Nothing else changes.
 - *Storage:* `--store json` or `--store sqlite`. Both implement `ResultStore.save()`; the benchmark does not know which one it uses. A PostgreSQL store would be one more class.
-- *Execution:* `SubprocessTestRunner` gives process isolation and a time limit. A container-based runner (Docker) can replace it behind the same `TestRunner` interface, for real security isolation.
+- *Execution:* `--runner subprocess` (default) gives process isolation and a time limit. `--runner docker` uses `DockerTestRunner`, which implements the same `TestRunner` interface. It was added without changing the agent, the tools or the benchmark.
+
+**Running untrusted code (Docker).** The agent writes code and AgentProof runs it, so that code must be treated as untrusted. `DockerTestRunner` starts a fresh container for every test run: `--network none`, `--read-only` with a small `/tmp`, the solution folder mounted read-only, a non-root user, `--cap-drop ALL`, `no-new-privileges`, and limits on memory, CPU and processes. The container is removed after each run and killed on timeout. If Docker is missing, not running, or the image is not pulled, the program says exactly that and exits before any run starts.
 
 **Extending without modifying (open/closed).** A new agent action is a new `Tool` subclass. A new experiment is a new entry in `VARIANTS`. A new task is a new `AgentTask` in `tasks.py`. The agent loop stays the same.
 
@@ -182,7 +195,7 @@ These results come from one small model, 3 agent tasks and 15 runs per experimen
 - [x] Agent mode with tools, visible and hidden tests, false-success metric
 - [x] Three experiments: no hint, edge-case hint, self-written tests
 - [x] Modular architecture, swappable model and storage, automated tests and CI
+- [x] Container-based `TestRunner` (Docker) for real security isolation
 - [ ] More tasks and more runs, for stronger statistics
 - [ ] Compare several models (one new `LLMClient` per provider)
-- [ ] Container-based `TestRunner` for real security isolation
 - [ ] More steps per run, to see if self-testing helps when the agent is not short of steps

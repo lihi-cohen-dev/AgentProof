@@ -13,6 +13,28 @@ from .domain import TestCase, TestReport
 WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox_worker.py")
 
 
+class RunnerUnavailable(Exception):
+    """The chosen test runner cannot work on this machine (for example, Docker is not running)."""
+
+
+def parse_worker_output(stdout: str, stderr: str, total: int) -> TestReport:
+    """Turns the one JSON line printed by sandbox_worker.py into a TestReport."""
+    lines = stdout.strip().splitlines()
+    if not lines:
+        detail = stderr.strip().splitlines()[-1:] or ["no output"]
+        return TestReport(0, total, error=f"test worker failed: {detail[0]}")
+    try:
+        data = json.loads(lines[-1])
+    except json.JSONDecodeError:
+        return TestReport(0, total, error="test worker returned invalid output")
+    return TestReport(
+        passed=data["passed"],
+        total=data["total"],
+        failures=data.get("failures", []),
+        error=data.get("error", ""),
+    )
+
+
 class TestRunner(ABC):
     """Runs test cases against the solution.py found in a folder."""
 
@@ -28,7 +50,7 @@ class SubprocessTestRunner(TestRunner):
 
     A crash, an infinite loop or a stray print in the agent's code cannot
     take down the benchmark. This is process isolation, not a security
-    sandbox: a container-based runner can replace this class later.
+    sandbox: DockerTestRunner (docker_runner.py) is the isolated option.
     """
 
     def __init__(self, timeout: float = 10):
@@ -46,17 +68,4 @@ class SubprocessTestRunner(TestRunner):
         except subprocess.TimeoutExpired:
             return TestReport(0, len(tests), error=f"timed out after {self.timeout:g}s")
 
-        lines = completed.stdout.strip().splitlines()
-        if not lines:
-            detail = completed.stderr.strip().splitlines()[-1:] or ["no output"]
-            return TestReport(0, len(tests), error=f"test worker failed: {detail[0]}")
-        try:
-            data = json.loads(lines[-1])
-        except json.JSONDecodeError:
-            return TestReport(0, len(tests), error="test worker returned invalid output")
-        return TestReport(
-            passed=data["passed"],
-            total=data["total"],
-            failures=data.get("failures", []),
-            error=data.get("error", ""),
-        )
+        return parse_worker_output(completed.stdout, completed.stderr, len(tests))

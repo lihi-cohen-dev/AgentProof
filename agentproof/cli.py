@@ -1,6 +1,7 @@
 """Command line entry point. This is the only place that picks concrete classes.
 
     python -m agentproof --variant self_tests --runs 5 --store sqlite
+    python -m agentproof --runner docker
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ from .benchmark import Benchmark
 from .llm import LLMClient, LLMError, OllamaClient, ScriptedClient
 from .metrics import format_table, summarize
 from .prompts import VARIANTS
-from .sandbox import SubprocessTestRunner
+from .docker_runner import DEFAULT_IMAGE, DockerTestRunner
+from .sandbox import RunnerUnavailable, SubprocessTestRunner, TestRunner
 from .storage import STORES
 from .tasks import AGENT_TASKS, get_tasks
 
@@ -32,6 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--runs", type=int, default=5, help="runs per task")
     parser.add_argument("--max-steps", type=int, default=10, help="step limit per run")
     parser.add_argument("--timeout", type=float, default=10, help="seconds allowed for each test run")
+    parser.add_argument("--runner", choices=["subprocess", "docker"], default="subprocess",
+                        help="where the agent's code runs: a separate process, or an isolated Docker container")
+    parser.add_argument("--image", default=DEFAULT_IMAGE, help="Docker image for --runner docker")
     parser.add_argument("--store", choices=sorted(STORES), default="json", help="where to save results")
     parser.add_argument("--tasks", nargs="*", metavar="TASK",
                         help=f"only these tasks ({', '.join(t.name for t in AGENT_TASKS)})")
@@ -44,6 +49,14 @@ def build_llm(args: argparse.Namespace) -> LLMClient:
     return OllamaClient(model=args.model, url=args.url)
 
 
+def build_runner(args: argparse.Namespace) -> TestRunner:
+    if args.runner == "docker":
+        runner = DockerTestRunner(image=args.image, timeout=args.timeout)
+        runner.check()
+        return runner
+    return SubprocessTestRunner(timeout=args.timeout)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -52,10 +65,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 2
 
+    try:
+        runner = build_runner(args)
+    except RunnerUnavailable as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 2
+
     variant = VARIANTS[args.variant]
     agent = Agent(
         llm=build_llm(args),
-        runner=SubprocessTestRunner(timeout=args.timeout),
+        runner=runner,
         tools=variant.build_tools(),
         max_steps=args.max_steps,
         hint=variant.hint,
